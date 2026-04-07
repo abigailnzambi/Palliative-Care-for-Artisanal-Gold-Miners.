@@ -1,0 +1,2319 @@
+---
+title: "Chronic Multi-Morbidity & Palliative Care Among Artisanal Gold Miners"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    toc_depth: 2
+    theme: flatly
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+
+required_pkgs <- c("tidyverse", "kableExtra", "readxl", "janitor", "broom", "forestplot")
+
+missing_pkgs <- required_pkgs[!required_pkgs %in% installed.packages()[,1]]
+if(length(missing_pkgs) > 0) install.packages(missing_pkgs)
+
+purrr::walk(required_pkgs, library, character.only = TRUE)
+rm(required_pkgs, missing_pkgs)
+
+options(scipen = 999)
+options(knitr.table.format = "html")
+```
+
+```{r theme}
+graph_theme <- theme(
+  legend.position    = "bottom",
+  legend.title       = element_blank(),
+  axis.line.y        = element_blank(),
+  axis.line.x        = element_line(colour = "black", size = 0.5),
+  legend.text        = element_text(family = "sans", size = rel(0.9)),
+  plot.caption       = element_text(family = "sans", size = rel(1.0), vjust = -0.5),
+  plot.title         = element_text(family = "sans", size = rel(1.4), hjust = 0.5, face = "bold"),
+  plot.subtitle      = element_text(family = "sans", size = rel(1.1), hjust = 0.5),
+  axis.text          = element_text(family = "sans", size = rel(1.0)),
+  axis.title         = element_text(family = "sans", size = rel(1.0)),
+  strip.text.x       = element_text(family = "sans", size = rel(1.2)),
+  panel.background   = element_rect(fill = NA),
+  strip.background   = element_rect(fill = NA, colour = "black"))
+
+main_blue <- "#1434A4"
+
+blues <- c('#0A2F6E', '#0818A8', '#1434A4', '#0F52BA', '#6495ED', '#66AAD7', '#5DBCD2')
+```
+
+
+```{r load}
+raw <- read_excel("Chronic_Multi-Morbidity__Palliative_Care_Study_-_all_versions_-_labels_-_2026-02-17-20-06-20.xlsx")
+df <- raw %>% clean_names()
+```
+
+
+```{r drop-cols}
+cols_to_drop <- c(
+  "x_id", "x_uuid", "x_submission_time", "x_validation_status",
+  "x_notes", "x_status", "x_submitted_by", "x_version",
+  "x_tags", "meta_rootuuid", "x_index", "start", "end",
+  "do_you_work_as_an_artisanal_miner",
+  "which_mining_activities_are_you_involved_in_tick_all_that_apply",
+  "specify_the_type_of_personal_protective_equipment_ppe_you_use_tick_all_that_apply",
+  "are_there_any_environmental_hazards_contaminants_present_in_your_mining_area_tick_all_that_apply",
+  "have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply",
+  "in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply",
+  "what_are_your_main_reasons_for_not_always_seeking_healthcare_tick_all_that_apply",
+  "what_do_you_understand_by_palliative_care_tick_all_that_apply",
+  "if_you_were_living_with_a_long_term_or_chronic_illness_what_types_of_support_would_you_want_to_receive_tick_all_that_apply",
+  "other_specify", "other_symptoms_specify", "other_specify_2",
+  "if_yes_specify", "other_support_specify", "if_yes_explain",
+  "gps_coodinates", "x_gps_coodinates_altitude", "x_gps_coodinates_precision",
+  "are_there_any_environmental_hazards_contaminants_present_in_your_mining_area_tick_all_that_apply_none",
+  "have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply_other_chronic_illness_please_specify",
+  "in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_other_symptoms_please_specify",
+  "what_are_your_main_reasons_for_not_always_seeking_healthcare_tick_all_that_apply_other_please_specify",
+  "if_you_were_living_with_a_long_term_or_chronic_illness_what_types_of_support_would_you_want_to_receive_tick_all_that_apply_other_support_please_specify",
+  "other_specify_3",
+  "are_there_any_environmental_hazards_contaminants_present_in_your_mining_area_tick_all_that_apply_other_specify"
+)
+df <- df %>% select(-any_of(cols_to_drop))
+```
+
+```{r rename}
+df <- df %>%
+  rename(
+    demo_age               = age_years,
+    demo_sex               = sex,
+    demo_marital           = marital_status,
+    demo_education         = education_level,
+    demo_income            = monthly_household_income_kes,
+    demo_hh_size           = what_is_your_household_size,
+    mine_category          = if_yes_which_category_do_you_belong,
+    mine_years             = for_how_many_years_have_you_engaged_in_artisanal_gold_mining_activities,
+    mine_hours_day         = on_a_typical_workday_how_many_hours_do_you_spend_doing_mining_activities,
+    mine_underground       = which_mining_activities_are_you_involved_in_tick_all_that_apply_underground_mining,
+    mine_panning           = which_mining_activities_are_you_involved_in_tick_all_that_apply_surface_panning,
+    mine_crushing          = which_mining_activities_are_you_involved_in_tick_all_that_apply_crushing,
+    mine_amalgamation      = which_mining_activities_are_you_involved_in_tick_all_that_apply_mercury_amalgamation,
+    ppe_any                = do_you_use_any_personal_protective_equipment_while_performing_your_mining_work,
+    ppe_dustcoat           = specify_the_type_of_personal_protective_equipment_ppe_you_use_tick_all_that_apply_overall_dust_coat,
+    ppe_helmet             = specify_the_type_of_personal_protective_equipment_ppe_you_use_tick_all_that_apply_helmet,
+    ppe_goggles            = specify_the_type_of_personal_protective_equipment_ppe_you_use_tick_all_that_apply_goggles,
+    ppe_mask               = specify_the_type_of_personal_protective_equipment_ppe_you_use_tick_all_that_apply_face_nose_mask,
+    ppe_faceshield         = specify_the_type_of_personal_protective_equipment_ppe_you_use_tick_all_that_apply_face_shield,
+    ppe_gloves             = specify_the_type_of_personal_protective_equipment_ppe_you_use_tick_all_that_apply_hand_gloves,
+    haz_water              = are_there_any_environmental_hazards_contaminants_present_in_your_mining_area_tick_all_that_apply_contaminated_water_sources_e_g_polluted_streams_unsafe_drinking_water,
+    haz_air                = are_there_any_environmental_hazards_contaminants_present_in_your_mining_area_tick_all_that_apply_poor_air_quality_e_g_dust_smoke_fumes,
+    haz_soil               = are_there_any_environmental_hazards_contaminants_present_in_your_mining_area_tick_all_that_apply_soil_degradation_e_g_erosion_unsafe_ground_conditions,
+    haz_noise              = are_there_any_environmental_hazards_contaminants_present_in_your_mining_area_tick_all_that_apply_excessive_noise_from_crushers_or_machinery,
+    dx_respiratory         = have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply_respiratory_disease_e_g_silicosis_chronic_bronchitis_copd,
+    dx_musculoskeletal     = have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply_musculoskeletal_disorder_e_g_chronic_back_pain_arthritis_joint_problems,
+    dx_cardiovascular      = have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply_cardiovascular_disease_e_g_high_blood_pressure_heart_disease_stroke,
+    dx_neurological        = have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply_neurological_disorder_e_g_memory_problems_tremors_difficulty_walking,
+    dx_mercury             = have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply_mercury_or_heavy_metal_poisoning,
+    dx_kidney              = have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply_kidney_disease_e_g_kidney_failure_protein_in_urine,
+    dx_mental_health       = have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply_mental_health_problem_e_g_depression_anxiety_memory_loss,
+    dx_never_diagnosed     = have_you_ever_been_diagnosed_by_a_health_professional_with_any_of_the_following_conditions_tick_all_that_apply_i_don_t_know_never_diagnosed,
+    dx_illness_years       = for_how_long_in_years_have_you_lived_with_the_condition_s,
+    sym_cough              = in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_persistent_cough_lasting_more_than_2_weeks,
+    sym_breathlessness     = in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_difficulty_breathing_or_breathlessness,
+    sym_chest_pain         = in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_chest_pain_or_tightness,
+    sym_joint_pain         = in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_joint_or_muscle_pain_e_g_back_knees_arms,
+    sym_numbness           = in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_numbness_or_tingling_in_your_hands_feet_or_other_body_parts,
+    sym_memory             = in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_problems_with_memory_concentration_or_thinking_clearly,
+    sym_fatigue            = in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_feeling_tired_or_weak_most_of_the_time_fatigue,
+    sym_depression         = in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_feeling_sad_hopeless_or_uninterested_in_daily_activities_depression,
+    sym_none               = in_the_past_6_months_have_you_experienced_any_of_the_following_health_problems_tick_all_that_apply_none_of_the_above,
+    hc_health_limits_work  = in_the_past_6_months_has_your_health_affected_your_ability_to_perform_your_usual_mining_work_or_daily_tasks,
+    hc_limitation_level    = if_yes_please_indicate_the_level_of_limitation,
+    hc_facility_type       = where_do_you_seek_healthcare,
+    hc_seek_frequency      = when_you_experience_health_problems_or_symptoms_how_often_do_you_seek_care_from_a_health_facility_or_health_provider,
+    hc_barrier_cost        = what_are_your_main_reasons_for_not_always_seeking_healthcare_tick_all_that_apply_i_cannot_afford_healthcare_costs,
+    hc_barrier_distance    = what_are_your_main_reasons_for_not_always_seeking_healthcare_tick_all_that_apply_health_facility_is_too_far,
+    hc_barrier_quality     = what_are_your_main_reasons_for_not_always_seeking_healthcare_tick_all_that_apply_poor_quality_of_services,
+    hc_barrier_traditional = what_are_your_main_reasons_for_not_always_seeking_healthcare_tick_all_that_apply_i_use_traditional_or_home_remedies_instead,
+    hc_barrier_notseriou   = what_are_your_main_reasons_for_not_always_seeking_healthcare_tick_all_that_apply_i_do_not_feel_my_health_problems_are_serious_enough,
+    hc_caregiver           = who_provides_care_to_you_when_you_are_unwell,
+    pc_aware               = are_you_aware_of_palliative_care,
+    pc_understands_pain    = what_do_you_understand_by_palliative_care_tick_all_that_apply_pain_relief_and_symptom_management_for_people_with_chronic_or_life_limiting_illness,
+    pc_understands_psych   = what_do_you_understand_by_palliative_care_tick_all_that_apply_emotional_and_psychological_support_for_patients_and_families,
+    pc_understands_spirit  = what_do_you_understand_by_palliative_care_tick_all_that_apply_spiritual_care_for_patients_with_serious_illness,
+    pc_understands_cure    = what_do_you_understand_by_palliative_care_tick_all_that_apply_care_that_helps_patients_recover_from_illness_completely,
+    pc_understands_homebas = what_do_you_understand_by_palliative_care_tick_all_that_apply_home_based_care_for_people_with_long_term_health_problems,
+    pc_understands_unsure  = what_do_you_understand_by_palliative_care_tick_all_that_apply_i_am_not_sure_i_have_heard_of_it_but_dont_fully_understand,
+    pc_ever_used           = have_you_ever_used_palliative_care_services,
+    sup_pain_mgmt          = if_you_were_living_with_a_long_term_or_chronic_illness_what_types_of_support_would_you_want_to_receive_tick_all_that_apply_pain_management_and_relief,
+    sup_psych_support      = if_you_were_living_with_a_long_term_or_chronic_illness_what_types_of_support_would_you_want_to_receive_tick_all_that_apply_emotional_or_psychological_support_e_g_counseling_mental_health_care,
+    sup_home_care          = if_you_were_living_with_a_long_term_or_chronic_illness_what_types_of_support_would_you_want_to_receive_tick_all_that_apply_home_based_care_services,
+    sup_medicines          = if_you_were_living_with_a_long_term_or_chronic_illness_what_types_of_support_would_you_want_to_receive_tick_all_that_apply_affordable_or_accessible_medicines,
+    sup_spiritual          = if_you_were_living_with_a_long_term_or_chronic_illness_what_types_of_support_would_you_want_to_receive_tick_all_that_apply_spiritual_or_cultural_support_e_g_religious_care_traditional_practices,
+    sup_information        = if_you_were_living_with_a_long_term_or_chronic_illness_what_types_of_support_would_you_want_to_receive_tick_all_that_apply_clear_information_about_your_illness_and_how_to_manage_it,
+    sup_unsure             = if_you_were_living_with_a_long_term_or_chronic_illness_what_types_of_support_would_you_want_to_receive_tick_all_that_apply_i_am_not_sure,
+    ls_tobacco             = do_you_use_tobacco,
+    ls_tobacco_years       = duration_of_use_of_tobacco_products_in_years,
+    ls_alcohol             = do_you_consume_alcohol,
+    ls_alcohol_years       = duration_of_use_of_alcohol_in_years,
+    ls_diet                = which_of_the_following_best_describes_your_usual_eating_pattern,
+    ls_culture_influences  = do_your_cultural_beliefs_or_traditional_practices_influence_the_way_you_seek_healthcare,
+    ls_accepts_integ_care  = would_you_accept_integrated_traditional_modern_care,
+    gps_latitude           = gps_coodinates_latitude,
+    gps_longitude          = gps_coodinates_longitude
+  )
+```
+
+```{r type-conversions}
+condition_vars <- c("dx_respiratory", "dx_musculoskeletal", "dx_cardiovascular",
+                    "dx_neurological", "dx_mercury", "dx_kidney", "dx_mental_health")
+
+df <- df %>%
+  mutate(across(all_of(condition_vars), ~ as.numeric(as.character(.)))) %>%
+  mutate(across(c(mine_underground, mine_panning, mine_crushing, mine_amalgamation,
+                  haz_water, haz_air, haz_soil, haz_noise,
+                  ppe_dustcoat, ppe_helmet, ppe_goggles, ppe_mask,
+                  ppe_faceshield, ppe_gloves,
+                  hc_barrier_cost, hc_barrier_distance, hc_barrier_quality,
+                  hc_barrier_traditional, hc_barrier_notseriou),
+                ~ as.numeric(as.character(.)))) %>%
+  mutate(
+    demo_education    = factor(demo_education,
+                               levels = c("None", "Primary", "Secondary", "Tertiary"),
+                               ordered = TRUE),
+    demo_income       = factor(demo_income,
+                               levels = c("<5000", "5001 - 10000", "10001 - 20000", "> 20000"),
+                               ordered = TRUE),
+    demo_sex          = factor(demo_sex, levels = c("Male", "Female")),
+    demo_marital      = factor(demo_marital),
+    mine_category     = factor(mine_category),
+    mine_category     = recode(mine_category,
+                               "Full-time Artisanal Miner (Mining as the main source of income)"           = "Full-time",
+                               "Part-time Artisanal Miner (Mining as an Alternative Source of income)"     = "Part-time"),
+    ppe_any           = factor(ppe_any, levels = c("Yes", "No")),
+    hc_health_limits_work = factor(hc_health_limits_work),
+    hc_facility_type  = factor(hc_facility_type),
+    hc_seek_frequency = factor(hc_seek_frequency),
+    hc_caregiver      = factor(hc_caregiver),
+    pc_aware          = factor(pc_aware),
+    pc_ever_used      = factor(pc_ever_used),
+    ls_tobacco        = factor(ls_tobacco),
+    ls_alcohol        = factor(ls_alcohol),
+    ls_diet           = factor(ls_diet),
+    ls_culture_influences = factor(ls_culture_influences),
+    ls_accepts_integ_care = factor(ls_accepts_integ_care)
+  )
+```
+
+```{r age-filter}
+df <- df %>% filter(demo_age >= 50)
+N  <- nrow(df)
+
+df_investigate <- raw %>% filter(`Age (Years)` < 50)
+write_csv(df_investigate, "miners_below_50yrs.csv")
+```
+
+```{r derived-vars}
+df <- df %>%
+  mutate(
+    n_conditions   = rowSums(select(., all_of(condition_vars)), na.rm = TRUE),
+    any_chronic    = if_else(n_conditions >= 1, 1, 0),
+    multimorbidity = if_else(n_conditions >= 2, 1, 0),
+    mm_burden      = case_when(
+      n_conditions == 0        ~ "None",
+      n_conditions == 1        ~ "Single",
+      n_conditions %in% c(2,3) ~ "Low-Medium (2-3)",
+      n_conditions >= 4        ~ "High (4+)"),
+    mm_burden      = factor(mm_burden,
+                            levels = c("None", "Single", "Low-Medium (2-3)", "High (4+)")),
+    mm_count_cat   = case_when(
+      n_conditions == 0 ~ "0",
+      n_conditions == 1 ~ "1",
+      n_conditions == 2 ~ "2",
+      n_conditions == 3 ~ "3",
+      n_conditions >= 4 ~ "4+"),
+    mm_count_cat   = factor(mm_count_cat, levels = c("0","1","2","3","4+")),
+    age_group      = case_when(
+      demo_age >= 50 & demo_age <= 59 ~ "50-59",
+      demo_age >= 60 & demo_age <= 69 ~ "60-69",
+      demo_age >= 70                  ~ "70+"),
+    age_group      = factor(age_group, levels = c("50-59","60-69","70+")),
+    mining_yrs_cat = case_when(
+      mine_years < 5                     ~ "<5 years",
+      mine_years >= 5  & mine_years < 10 ~ "5-9 years",
+      mine_years >= 10 & mine_years < 20 ~ "10-19 years",
+      mine_years >= 20                   ~ ">=20 years"),
+    mining_yrs_cat = factor(mining_yrs_cat,
+                            levels = c("<5 years","5-9 years","10-19 years",">=20 years"),
+                            ordered = TRUE),
+     hc_health_limits_work= factor(hc_health_limits_work,
+                 levels = c("No, my health has not limited my ability to work or perform daily tasks", "Yes, my health has limited my ability to work or perform daily tasks"),
+                 labels = c("No", "Yes")),
+    hc_limitation_level = factor(hc_limitation_level, levels = c("Mild limitation – I can perform most tasks but with some discomfort or reduced efficiency", "Moderate limitation – I have had to reduce my work hours or avoid specific physically demanding tasks", "Severe limitation – I am unable to work, or can only engage in light, non-strenuous activities" ),
+                 labels = c("Mild limitation", "Moderate limitation","Severe limitation" )),
+    hc_seek_frequency  = factor(hc_seek_frequency , levels = c("Sometimes: I seek care occasionally, depending on the problem", "Often : I seek care most of the time but not always","Always : I seek care every time I experience a health problem or symptom"," Rarely:  I almost never seek care, even when unwell", "Never: I do not seek healthcare at all" ),
+                                labels = c("Sometimes", "Often","Always"," Rarely", "Never" )),
+    ls_diet = factor(ls_diet, levels = c("I eat irregular meals (sometimes skip meals or have unplanned eating)", "I eat regular, balanced meals (includes staples, vegetables, and proteins most days)", "I often do not have enough food or have limited access to meals"),
+                     labels = c("I eat irregular meals" ,"I eat regular, balanced meals", "I have limited access to meals")))
+```
+
+---
+
+# SOCIODEMOGRAPHIC CHARACTERISTICS
+
+## Age
+
+```{r age}
+age_summary <- tibble(
+  Statistic = c("Mean (SD)", "Median (IQR)", "Range"),
+  Value = c(
+    paste0(round(mean(df$demo_age), 1), " (", round(sd(df$demo_age), 1), ")"),
+    paste0(median(df$demo_age), " (", quantile(df$demo_age, 0.25), "–",
+           quantile(df$demo_age, 0.75), ")"),
+    paste0(min(df$demo_age), "–", max(df$demo_age))))
+
+kable_styling(
+  kable(age_summary, col.names = c("Statistic", "Value"),
+        caption = paste0("Table 1a. Age Distribution (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+age_mean <- round(mean(df$demo_age), 1)
+
+ggplot(df, aes(x = demo_age)) +
+  geom_histogram(binwidth = 5, fill = main_blue, colour = "white") +
+  geom_vline(xintercept = age_mean, linetype = "dashed",
+             colour = blues[5], linewidth = 0.8) +
+  annotate("text", x = age_mean + 2, y = Inf, vjust = 2,
+           label = paste0("Mean = ", age_mean, " yrs"),
+           colour = blues[5], size = 3.5) +
+  scale_x_continuous(breaks = seq(50, 85, by = 5)) +
+  labs(title   = paste0("Age Distribution (Mean = ", age_mean, " yrs, N = ", N, ")"),
+       x = "Age (years)", y = "Number of participants",
+       caption = "Dashed line = mean age. Bin width = 5 years.") +
+  graph_theme
+```
+
+## Age Group
+
+```{r age-group}
+age_group_tab <- df %>%
+  count(age_group, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1))
+
+kable_styling(
+  kable(age_group_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Age Group` = age_group, `n (%)`),
+        caption = paste0("Table 1b. Age Group Distribution (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(age_group_tab, aes(x = age_group, y = n, fill = age_group)) +
+  geom_col(width = 0.55, show.legend = FALSE) +
+  geom_text(aes(label = paste0(n, "\n(", pct, "%)")), vjust = -0.3, size = 4) +
+  scale_fill_manual(values = c("50-59" = blues[5], "60-69" = blues[3], "70+" = blues[1])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(title = paste0("Age Group Distribution (Total N = ", N, ")"),
+       x = "Age group (years)", y = "Number of participants") +
+  graph_theme
+```
+
+## Household Size
+
+```{r household-size}
+hh_summary <- tibble(
+  Statistic = c("Mean (SD)", "Median (IQR)", "Range"),
+  Value = c(
+    paste0(round(mean(df$demo_hh_size), 1), " (", round(sd(df$demo_hh_size), 1), ")"),
+    paste0(median(df$demo_hh_size), " (", quantile(df$demo_hh_size, 0.25), "–",
+           quantile(df$demo_hh_size, 0.75), ")"),
+    paste0(min(df$demo_hh_size), "–", max(df$demo_hh_size))))
+
+kable_styling(
+  kable(hh_summary, col.names = c("Statistic", "Value"),
+        caption = paste0("Table 1c. Household Size (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+hh_mean <- round(mean(df$demo_hh_size), 1)
+
+ggplot(df, aes(x = demo_hh_size)) +
+  geom_histogram(binwidth = 1, fill = main_blue, colour = "white") +
+  geom_vline(xintercept = hh_mean, linetype = "dashed",
+             colour = blues[5], linewidth = 0.8) +
+  annotate("text", x = hh_mean + 0.5, y = Inf, vjust = 2,
+           label = paste0("Mean = ", hh_mean), colour = blues[5], size = 3.5) +
+  labs(title   = paste0("Household Size (Mean = ", hh_mean, " persons, N = ", N, ")"),
+       x = "Number of people in household", y = "Number of participants",
+       caption = "Dashed line = mean household size.") +
+  graph_theme
+```
+
+## Sex
+
+```{r sex}
+sex_tab <- df %>%
+  count(demo_sex, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1))
+
+kable_styling(
+  kable(sex_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(Sex = demo_sex, `n (%)`),
+        caption = paste0("Table 1d. Sex Distribution (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(sex_tab, aes(x = "", y = pct, fill = demo_sex)) +
+  geom_col(width = 1, colour = "white") +
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(demo_sex, "\n", n, " (", pct, "%)")),
+            position = position_stack(vjust = 0.5), size = 4, colour = "white") +
+  scale_fill_manual(values = c("Male" = blues[1], "Female" = blues[5])) +
+  labs(title = paste0("Sex Distribution (Total N = ", N, ")")) +
+  graph_theme +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line = element_blank(), panel.grid = element_blank())
+```
+
+## Marital Status
+
+```{r marital-status}
+marital_tab <- df %>%
+  count(demo_marital, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(marital_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Marital Status` = demo_marital, `n (%)`),
+        caption = paste0("Table 1e. Marital Status (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(marital_tab, aes(x = reorder(demo_marital, -n), y = n)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), vjust = -0.3, size = 4) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(title = paste0("Marital Status (Total N = ", N, ")"),
+       x = NULL, y = "Number of participants") +
+  graph_theme 
+```
+
+## Education Level
+
+```{r education}
+edu_tab <- df %>%
+  count(demo_education, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1))
+
+kable_styling(
+  kable(edu_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Education Level` = demo_education, `n (%)`),
+        caption = paste0("Table 1f. Education Level (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(edu_tab, aes(x = demo_education, y = n)) +
+  geom_col(width = 0.6, show.legend = FALSE, fill = main_blue) +
+  geom_text(aes(label = paste0(n, "\n(", pct, "%)")), vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(title   = paste0("Education Level (Total N = ", N, ")"),
+       x = NULL, y = "Number of participants",
+       caption = "Ordered from lowest to highest education level.") +
+  graph_theme
+```
+
+## Monthly Household Income
+
+```{r income}
+income_tab <- df %>%
+  count(demo_income, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1))
+
+kable_styling(
+  kable(income_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Income (KES/month)` = demo_income, `n (%)`),
+        caption = paste0("Table 1g. Monthly Household Income (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(income_tab, aes(x = demo_income, y = pct)) +
+  geom_col(width = 0.6, show.legend = FALSE, fill = main_blue) +
+  geom_text(aes(label = paste0(n, "\n(", pct, "%)")), vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Monthly Household Income (Total N = ", N, ")"),
+       x = "Income bracket (KES)", y = "Percentage (%)",
+       caption = "Ordered from lowest to highest income bracket.") +
+  graph_theme
+```
+
+---
+
+# OCCUPATIONAL CHARACTERISTICS
+
+## Mining Category
+
+```{r mining-category}
+category_tab <- df %>%
+  count(mine_category, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(category_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Mining Category` = mine_category, `n (%)`),
+        caption = paste0("Table 2a. Mining Category (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(category_tab %>% filter(!is.na(mine_category)),
+       aes(x = "", y = pct, fill = mine_category)) +
+  geom_col(width = 1, colour = "white") +
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(mine_category, "\n", n, " (", pct, "%)")),
+            position = position_stack(vjust = 0.5), size = 4, colour = "white") +
+  scale_fill_manual(values = c("Full-time" = blues[1], "Part-time" = blues[5])) +
+  labs(title = paste0("Mining Category (Total N = ", N, ")")) +
+  graph_theme +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line = element_blank(), panel.grid = element_blank())
+```
+
+## Years in Mining
+
+```{r mining-years}
+yrs_summary <- tibble(
+  Statistic = c("Mean (SD)", "Median (IQR)", "Range"),
+  Value = c(
+    paste0(round(mean(df$mine_years), 1), " (", round(sd(df$mine_years), 1), ")"),
+    paste0(median(df$mine_years), " (", quantile(df$mine_years, 0.25), "–",
+           quantile(df$mine_years, 0.75), ")"),
+    paste0(min(df$mine_years), "–", max(df$mine_years))))
+
+kable_styling(
+  kable(yrs_summary, col.names = c("Statistic", "Value"),
+        caption = paste0("Table 2b. Years in Mining (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+yrs_mean <- round(mean(df$mine_years), 1)
+
+ggplot(df, aes(x = mine_years)) +
+  geom_histogram(binwidth = 5, fill = main_blue, colour = "white") +
+  geom_vline(xintercept = yrs_mean, linetype = "dashed",
+             colour = blues[5], linewidth = 0.8) +
+  annotate("text", x = yrs_mean + 1, y = Inf, vjust = 2,
+           label = paste0("Mean = ", yrs_mean, " yrs"), colour = blues[5], size = 3.5) +
+  labs(title   = paste0("Years in Mining (Mean = ", yrs_mean, " yrs, N = ", N, ")"),
+       x = "Years in mining", y = "Number of participants",
+       caption = "Dashed line = mean. Distribution is right-skewed.") +
+  graph_theme
+```
+
+## Mining Duration Category
+
+```{r mining-duration}
+duration_tab <- df %>%
+  count(mining_yrs_cat, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1))
+
+kable_styling(
+  kable(duration_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Mining Duration` = mining_yrs_cat, `n (%)`),
+        caption = paste0("Table 2c. Mining Duration Categories (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(duration_tab, aes(x = mining_yrs_cat, y = n)) +
+  geom_col(width = 0.6, show.legend = FALSE,, fill = main_blue) +
+  geom_text(aes(label = paste0(n, "\n(", pct, "%)")), vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(title   = paste0("Mining Duration (Total N = ", N, ")"),
+       x = "Duration", y = "Number of participants",
+       caption = "Ordered from shortest to longest mining duration.") +
+  graph_theme
+```
+
+## Daily Hours in Mining
+
+```{r hours-per-day}
+hrs_summary <- tibble(
+  Statistic = c("Mean (SD)", "Median (IQR)", "Range"),
+  Value = c(
+    paste0(round(mean(df$mine_hours_day), 1), " (", round(sd(df$mine_hours_day), 1), ")"),
+    paste0(median(df$mine_hours_day), " (", quantile(df$mine_hours_day, 0.25), "–",
+           quantile(df$mine_hours_day, 0.75), ")"),
+    paste0(min(df$mine_hours_day), "–", max(df$mine_hours_day))))
+
+kable_styling(
+  kable(hrs_summary, col.names = c("Statistic", "Value"),
+        caption = paste0("Table 2d. Daily Hours in Mining (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+hrs_mean <- round(mean(df$mine_hours_day), 1)
+
+ggplot(df, aes(x = mine_hours_day)) +
+  geom_histogram(binwidth = 1, fill = main_blue, colour = "white") +
+  geom_vline(xintercept = hrs_mean, linetype = "dashed",
+             colour = blues[5], linewidth = 0.8) +
+  annotate("text", x = hrs_mean + 0.5, y = Inf, vjust = 2,
+           label = paste0("Mean = ", hrs_mean, " hrs"), colour = blues[5], size = 3.5) +
+  scale_x_continuous(breaks = seq(0, 16, by = 2)) +
+  labs(title   = paste0("Daily Hours Spent Mining (Mean = ", hrs_mean, " hrs, N = ", N, ")"),
+       x = "Hours per day", y = "Number of participants",
+       caption = "Dashed line = mean daily hours.") +
+  graph_theme
+```
+
+## Mining Activities
+
+```{r mining-activities}
+mining_activity_tab <- df %>%
+  summarise(
+    `Underground Mining`   = sum(mine_underground,  na.rm = TRUE),
+    `Surface Panning`      = sum(mine_panning,      na.rm = TRUE),
+    `Crushing`             = sum(mine_crushing,     na.rm = TRUE),
+    `Mercury Amalgamation` = sum(mine_amalgamation, na.rm = TRUE)) %>%
+  pivot_longer(everything(), names_to = "Activity", values_to = "n") %>%
+  mutate(pct = round(n / N * 100, 1))
+
+kable_styling(
+  kable(mining_activity_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(Activity, `n (%)`),
+        caption = paste0("Table 2e. Mining Activities (N = ", N,
+                          "; multiple responses permitted)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(mining_activity_tab, aes(x = reorder(Activity, -pct), y = pct)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")),vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.25)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Mining Activities Reported (Total N = ", N, ")"),
+       x = NULL, y = "% of participants",
+       caption = "Participants could select more than one activity.") +
+  graph_theme 
+```
+
+## PPE Use
+
+```{r ppe-use}
+ppe_tab <- df %>%
+  count(ppe_any, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1))
+
+ppe_yes_pct <- ppe_tab %>% filter(ppe_any == "Yes") %>% pull(pct)
+
+kable_styling(
+  kable(ppe_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Uses Any PPE` = ppe_any, `n (%)`),
+        caption = paste0("Table 2f. PPE Use (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(ppe_tab, aes(x = "", y = pct, fill = ppe_any)) +
+  geom_col(width = 1, colour = "white") +
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(ppe_any, "\n", n, " (", pct, "%)")),
+            position = position_stack(vjust = 0.5), size = 4, colour = "white") +
+  scale_fill_manual(values = c("Yes" = blues[1], "No" = blues[5])) +
+  labs(title = paste0("PPE Use (", ppe_yes_pct, "% Use PPE, N = ", N, ")"),
+       caption = "PPE = Personal Protective Equipment.") +
+  graph_theme +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line = element_blank(), panel.grid = element_blank())
+```
+
+## PPE Types Used
+
+```{r ppe-types}
+ppe_types_tab <- df %>%
+  summarise(
+    `Dust Coat`   = sum(ppe_dustcoat,  na.rm = TRUE),
+    `Helmet`      = sum(ppe_helmet,    na.rm = TRUE),
+    `Goggles`     = sum(ppe_goggles,   na.rm = TRUE),
+    `Face Mask`   = sum(ppe_mask,      na.rm = TRUE),
+    `Face Shield` = sum(ppe_faceshield,na.rm = TRUE),
+    `Gloves`      = sum(ppe_gloves,    na.rm = TRUE)) %>%
+  pivot_longer(everything(), names_to = "PPE Type", values_to = "n") %>%
+  mutate(pct = round(n / N * 100, 1))
+
+kable_styling(
+  kable(ppe_types_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`PPE Type`, `n (%)`),
+        caption = paste0("Table 2g. PPE Types Used (N = ", N,
+                          "; multiple responses permitted)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(ppe_types_tab, aes(x = reorder(`PPE Type`, -pct), y = pct)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.25)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("PPE Types Used (Total N = ", N, ")"),
+       x = NULL, y = "% of participants",
+       caption = "Participants could select more than one type.") +
+  graph_theme 
+```
+
+## Environmental Hazards
+
+```{r env-hazards}
+hazard_tab <- df %>%
+  summarise(
+    `Contaminated Water` = sum(haz_water, na.rm = TRUE),
+    `Poor Air Quality`   = sum(haz_air,   na.rm = TRUE),
+    `Soil Degradation`   = sum(haz_soil,  na.rm = TRUE),
+    `Excessive Noise`    = sum(haz_noise, na.rm = TRUE)) %>%
+  pivot_longer(everything(), names_to = "Hazard", values_to = "n") %>%
+  mutate(pct = round(n / N * 100, 1))
+
+kable_styling(
+  kable(hazard_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(Hazard, `n (%)`),
+        caption = paste0("Table 2h. Environmental Hazards (N = ", N,
+                          "; multiple responses permitted)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(hazard_tab, aes(x = reorder(Hazard, -pct), y = pct)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.25)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Environmental Hazards Reported (Total N = ", N, ")"),
+       x = NULL, y = "% of participants",
+       caption = "Participants could select more than one hazard.") +
+  graph_theme 
+```
+
+---
+
+# LIFESTYLE FACTORS
+
+## Tobacco Use
+
+```{r tobacco}
+tobacco_tab <- df %>%
+  count(ls_tobacco, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(ls_tobacco))
+
+kable_styling(
+  kable(tobacco_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Tobacco Use` = ls_tobacco, `n (%)`),
+        caption = paste0("Table 3a. Tobacco Use (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(tobacco_tab, aes(x = "", y = pct, fill = ls_tobacco)) +
+  geom_col(width = 1, colour = "white") +
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(ls_tobacco, "\n", n, " (", pct, "%)")),
+            position = position_stack(vjust = 0.5), size = 4, colour = "white") +
+  scale_fill_manual(values = c("Yes" = blues[1], "No" = blues[5])) +
+  labs(title = paste0("Tobacco Use (Total N = ", N, ")")) +
+  graph_theme +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line = element_blank(), panel.grid = element_blank())
+```
+
+## Alcohol Use
+
+```{r alcohol}
+alcohol_tab <- df %>%
+  count(ls_alcohol, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(ls_alcohol))
+
+kable_styling(
+  kable(alcohol_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Alcohol Use` = ls_alcohol, `n (%)`),
+        caption = paste0("Table 3b. Alcohol Use (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(alcohol_tab, aes(x = "", y = pct, fill = ls_alcohol)) +
+  geom_col(width = 1, colour = "white") +
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(ls_alcohol, "\n", n, " (", pct, "%)")),
+            position = position_stack(vjust = 0.5), size = 4, colour = "white") +
+  scale_fill_manual(values = c("Yes" = blues[1], "No" = blues[5])) +
+  labs(title = paste0("Alcohol Use (Total N = ", N, ")")) +
+  graph_theme +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line = element_blank(), panel.grid = element_blank())
+```
+
+## Dietary Pattern
+
+```{r diet}
+diet_tab <- df %>%
+  count(ls_diet, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(ls_diet)) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(diet_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Dietary Pattern` = ls_diet, `n (%)`),
+        caption = paste0("Table 3c. Dietary Pattern (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(diet_tab, aes(x = reorder(ls_diet, n), y = n)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(title = paste0("Usual Dietary Pattern (Total N = ", N, ")"),
+       x = NULL, y = "Number of participants") +
+  graph_theme +
+  coord_flip()
+```
+
+## Cultural Beliefs Influence Healthcare-Seeking
+
+```{r culture}
+culture_tab <- df %>%
+  count(ls_culture_influences, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(ls_culture_influences))
+
+kable_styling(
+  kable(culture_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Cultural Beliefs Influence Care` = ls_culture_influences, `n (%)`),
+        caption = paste0("Table 3d. Cultural Beliefs and Healthcare-Seeking (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(culture_tab, aes(x = ls_culture_influences, y = n)) +
+  geom_col(width = 0.5, show.legend = FALSE, fill = main_blue) +
+  geom_text(aes(label = paste0(n, "\n(", pct, "%)")), vjust = -0.3, size = 4) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(title = paste0("Cultural Beliefs Influence Healthcare-Seeking (N = ", N, ")"),
+       x = NULL, y = "Number of participants") +
+  graph_theme
+```
+
+## Accepts Integrated Care
+
+```{r integrated-care}
+integ_tab <- df %>%
+  count(ls_accepts_integ_care, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(ls_accepts_integ_care))
+
+kable_styling(
+  kable(integ_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Accepts Integrated Care` = ls_accepts_integ_care, `n (%)`),
+        caption = paste0("Table 3e. Acceptance of Integrated Traditional/Modern Care (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(integ_tab, aes(x = "", y = pct, fill = ls_accepts_integ_care)) +
+  geom_col(width = 1, colour = "white") +
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(ls_accepts_integ_care, "\n", n, " (", pct, "%)")),
+            position = position_stack(vjust = 0.5), size = 4, colour = "white") +
+  scale_fill_manual(values = c("Yes" = blues[1], "No" = blues[5])) +
+  labs(title = paste0("Accepts Integrated Traditional/Modern Care (N = ", N, ")")) +
+  graph_theme +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line = element_blank(), panel.grid = element_blank())
+```
+
+---
+
+# HEALTHCARE ACCESS & UTILISATION
+
+## Health Limits Work
+
+```{r health-limits-work}
+limits_tab <- df %>%
+  count(hc_health_limits_work, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(hc_health_limits_work))
+
+kable_styling(
+  kable(limits_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Health Limits Work` = hc_health_limits_work, `n (%)`),
+        caption = paste0("Table 4a. Health Affects Ability to Work (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(limits_tab, aes(x = "", y = pct, fill = hc_health_limits_work)) +
+  geom_col(width = 1, colour = "white") +
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(hc_health_limits_work, "\n", n, " (", pct, "%)")),
+            position = position_stack(vjust = 0.5), size = 4, colour = "white") +
+  scale_fill_manual(values = c("Yes" = blues[1], "No" = blues[5])) +
+  labs(title = paste0("Health Affects Ability to Work (N = ", N, ")")) +
+  graph_theme +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line = element_blank(), panel.grid = element_blank())
+```
+
+## Level of Limitation
+
+```{r limitation-level}
+limitation_tab <- df %>%
+  filter(!is.na(hc_limitation_level)) %>%
+  count(hc_limitation_level, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(limitation_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Level of Limitation` = hc_limitation_level, `n (%)`),
+        caption = paste0("Table 4b. Level of Work Limitation (among those limited)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(limitation_tab, aes(x = reorder(hc_limitation_level, n), y = n)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(title = paste0("Level of Work Limitation (n = ", sum(limitation_tab$n), ")"),
+       x = NULL, y = "Number of participants",
+       caption = "Among participants who reported health limits their work.") +
+  graph_theme +
+  coord_flip()
+```
+
+## Healthcare Facility Type
+
+```{r facility-type}
+facility_tab <- df %>%
+  count(hc_facility_type, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(hc_facility_type)) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(facility_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Facility Type` = hc_facility_type, `n (%)`),
+        caption = paste0("Table 4c. Where Participants Seek Healthcare (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(facility_tab, aes(x = reorder(hc_facility_type, n), y = n)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(title = paste0("Where Participants Seek Healthcare (Total N = ", N, ")"),
+       x = NULL, y = "Number of participants") +
+  graph_theme +
+  coord_flip()
+```
+
+## Frequency of Healthcare Seeking
+
+```{r seek-frequency}
+freq_tab <- df %>%
+  count(hc_seek_frequency, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(hc_seek_frequency)) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(freq_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Frequency` = hc_seek_frequency, `n (%)`),
+        caption = paste0("Table 4d. Frequency of Healthcare Seeking (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(freq_tab, aes(x = reorder(hc_seek_frequency, n), y = n)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(title = paste0("Frequency of Healthcare Seeking (Total N = ", N, ")"),
+       x = NULL, y = "Number of participants") +
+  graph_theme +
+  coord_flip()
+```
+
+## Healthcare Barriers
+
+```{r hc-barriers}
+barrier_tab <- df %>%
+  summarise(
+    `Cannot Afford Cost`      = sum(hc_barrier_cost,        na.rm = TRUE),
+    `Facility Too Far`        = sum(hc_barrier_distance,    na.rm = TRUE),
+    `Poor Service Quality`    = sum(hc_barrier_quality,     na.rm = TRUE),
+    `Use Traditional Remedies`= sum(hc_barrier_traditional, na.rm = TRUE),
+    `Problem Not Serious`     = sum(hc_barrier_notseriou,   na.rm = TRUE)) %>%
+  pivot_longer(everything(), names_to = "Barrier", values_to = "n") %>%
+  mutate(pct = round(n / N * 100, 1))
+
+kable_styling(
+  kable(barrier_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(Barrier, `n (%)`),
+        caption = paste0("Table 4e. Barriers to Healthcare Access (N = ", N,
+                          "; multiple responses permitted)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(barrier_tab, aes(x = reorder(Barrier, pct), y = pct)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.25)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Barriers to Healthcare Access (Total N = ", N, ")"),
+       x = NULL, y = "% of participants",
+       caption = "Participants could select more than one barrier.") +
+  graph_theme +
+  coord_flip()
+```
+
+## Caregiver When Unwell
+
+```{r caregiver}
+caregiver_tab <- df %>%
+  count(hc_caregiver, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(hc_caregiver)) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(caregiver_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Caregiver` = hc_caregiver, `n (%)`),
+        caption = paste0("Table 4f. Who Provides Care When Unwell (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(caregiver_tab, aes(x = reorder(hc_caregiver, n), y = n)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 4) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.25))) +
+  labs(title = paste0("Caregiver When Unwell (Total N = ", N, ")"),
+       x = NULL, y = "Number of participants") +
+  graph_theme +
+  coord_flip()
+```
+
+# PALLIATIVE CARE
+
+## Palliative Care Awareness
+
+```{r pc-awareness}
+pc_aware_tab <- df %>%
+  count(pc_aware, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(pc_aware))
+
+kable_styling(
+  kable(pc_aware_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Aware of Palliative Care` = pc_aware, `n (%)`),
+        caption = paste0("Table 5a. Palliative Care Awareness (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(pc_aware_tab, aes(x = "", y = pct, fill = pc_aware)) +
+  geom_col(width = 1, colour = "white") +
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(pc_aware, "\n", n, " (", pct, "%)")),
+            position = position_stack(vjust = 0.5), size = 4, colour = "white") +
+  scale_fill_manual(values = c("Yes" = blues[1], "No" = blues[5])) +
+  labs(title = paste0("Awareness of Palliative Care (N = ", N, ")")) +
+  graph_theme +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line = element_blank(), panel.grid = element_blank())
+```
+
+## Ever Used Palliative Care Services
+
+```{r pc-ever-used}
+pc_used_tab <- df %>%
+  count(pc_ever_used, name = "n") %>%
+  mutate(pct = round(n / sum(n) * 100, 1)) %>%
+  filter(!is.na(pc_ever_used))
+
+kable_styling(
+  kable(pc_used_tab %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Ever Used Palliative Care` = pc_ever_used, `n (%)`),
+        caption = paste0("Table 5b. Ever Used Palliative Care Services (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(pc_used_tab, aes(x = "", y = pct, fill = pc_ever_used)) +
+  geom_col(width = 1, colour = "white") +
+  coord_polar(theta = "y") +
+  geom_text(aes(label = paste0(pc_ever_used, "\n", n, " (", pct, "%)")),
+            position = position_stack(vjust = 0.5), size = 4, colour = "white") +
+  scale_fill_manual(values = c("Yes" = blues[1], "No" = blues[5])) +
+  labs(title = paste0("Ever Used Palliative Care Services (N = ", N, ")")) +
+  graph_theme +
+  theme(axis.text = element_blank(), axis.title = element_blank(),
+        axis.line = element_blank(), panel.grid = element_blank())
+```
+
+---
+
+# CHRONIC MORBIDITY — PREVALENCE (OBJECTIVE 1)
+
+## Overall Prevalence of Any Chronic Condition
+
+```{r prev-overall}
+prev_overall <- tibble(
+  Indicator = c(
+    "Any chronic condition (≥1)",
+    "Multimorbidity (≥2 conditions)",
+    "≥3 conditions",
+    "≥4 conditions"
+  ),
+  n = c(
+    sum(df$any_chronic,    na.rm = TRUE),
+    sum(df$multimorbidity, na.rm = TRUE),
+    sum(df$n_conditions >= 3, na.rm = TRUE),
+    sum(df$n_conditions >= 4, na.rm = TRUE)
+  )
+) %>%
+  mutate(
+    `%`       = round(n / N * 100, 1),
+    `n (%)`   = paste0(n, " (", `%`, "%)")
+  )
+
+kable_styling(
+  kable(prev_overall %>% select(Indicator, `n (%)`),
+        caption = paste0("Table 2a. Overall Prevalence of Chronic Morbidity (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(prev_overall, aes(x = reorder(Indicator, `%`), y = `%`)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", `%`, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.25)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Overall Prevalence of Chronic Morbidity (N = ", N, ")"),
+       x = NULL, y = "% of participants") +
+  graph_theme +
+  coord_flip()
+```
+
+## Prevalence by Sex
+
+```{r prev-sex}
+prev_sex <- df %>%
+  group_by(Sex = demo_sex) %>%
+  summarise(
+    N_group             = n(),
+    `Any chronic (≥1)`  = sum(any_chronic,        na.rm = TRUE),
+    `Multimorbidity (≥2)`= sum(multimorbidity,     na.rm = TRUE),
+    `≥3 conditions`     = sum(n_conditions >= 3,   na.rm = TRUE),
+    `≥4 conditions`     = sum(n_conditions >= 4,   na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(across(`Any chronic (≥1)`:`≥4 conditions`,
+                ~ paste0(.x, " (", round(.x / N_group * 100, 1), "%)"),
+                .names = "{.col}"))
+
+kable_styling(
+  kable(prev_sex,
+        caption = paste0("Table 2b. Prevalence of Chronic Morbidity by Sex (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+prev_sex_long <- df %>%
+  group_by(Sex = demo_sex) %>%
+  summarise(
+    `Any chronic (≥1)`   = round(mean(any_chronic,        na.rm = TRUE) * 100, 1),
+    `Multimorbidity (≥2)`= round(mean(multimorbidity,     na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  ) %>%
+  pivot_longer(-Sex, names_to = "Indicator", values_to = "pct")
+
+ggplot(prev_sex_long, aes(x = Sex, y = pct, fill = Indicator)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.6), vjust = -0.3, size = 3.5) +
+  scale_fill_manual(values = c("Any chronic (≥1)" = blues[3],
+                               "Multimorbidity (≥2)" = blues[6])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Chronic Morbidity Prevalence by Sex (N = ", N, ")"),
+       x = NULL, y = "% of participants") +
+  graph_theme
+```
+
+## Prevalence by Age Group
+
+```{r prev-age}
+prev_age <- df %>%
+  group_by(`Age Group` = age_group) %>%
+  summarise(
+    N_group              = n(),
+    `Any chronic (≥1)`  = sum(any_chronic,        na.rm = TRUE),
+    `Multimorbidity (≥2)`= sum(multimorbidity,     na.rm = TRUE),
+    `≥3 conditions`     = sum(n_conditions >= 3,   na.rm = TRUE),
+    `≥4 conditions`     = sum(n_conditions >= 4,   na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(across(`Any chronic (≥1)`:`≥4 conditions`,
+                ~ paste0(.x, " (", round(.x / N_group * 100, 1), "%)"),
+                .names = "{.col}"))
+
+kable_styling(
+  kable(prev_age,
+        caption = paste0("Table 2c. Prevalence of Chronic Morbidity by Age Group (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+prev_age_long <- df %>%
+  group_by(`Age Group` = age_group) %>%
+  summarise(
+    `Any chronic (≥1)`   = round(mean(any_chronic,    na.rm = TRUE) * 100, 1),
+    `Multimorbidity (≥2)`= round(mean(multimorbidity, na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  ) %>%
+  pivot_longer(-`Age Group`, names_to = "Indicator", values_to = "pct")
+
+ggplot(prev_age_long, aes(x = `Age Group`, y = pct, fill = Indicator)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.6), vjust = -0.3, size = 3.5) +
+  scale_fill_manual(values = c("Any chronic (≥1)" = blues[3],
+                               "Multimorbidity (≥2)" = blues[6])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Chronic Morbidity Prevalence by Age Group (N = ", N, ")"),
+       x = "Age group (years)", y = "% of participants",
+       caption = "Bars show prevalence within each age group.") +
+  graph_theme
+```
+
+# MULTIMORBIDITY BURDEN DISTRIBUTION (OBJECTIVE 1)
+
+## Distribution of Number of Chronic Conditions
+
+```{r mm-distribution}
+mm_dist <- df %>%
+  count(mm_count_cat, name = "n") %>%
+  mutate(
+    pct     = round(n / sum(n) * 100, 1),
+    `n (%)` = paste0(n, " (", pct, "%)")
+  )
+
+kable_styling(
+  kable(mm_dist %>% select(`No. of Conditions` = mm_count_cat, `n (%)`),
+        caption = paste0("Table 3a. Distribution of Number of Chronic Conditions (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(mm_dist, aes(x = mm_count_cat, y = n)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, "\n(", pct, "%)")), vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(title   = paste0("Distribution of Number of Chronic Conditions (N = ", N, ")"),
+       x = "Number of chronic conditions", y = "Number of participants") +
+  graph_theme
+```
+
+## Mean and Median Number of Conditions
+
+```{r mm-summary-stats}
+mm_stats <- tibble(
+  Statistic = c("Mean (SD)", "Median (IQR)", "Range"),
+  Value = c(
+    paste0(round(mean(df$n_conditions, na.rm = TRUE), 1),
+           " (", round(sd(df$n_conditions, na.rm = TRUE), 1), ")"),
+    paste0(median(df$n_conditions, na.rm = TRUE),
+           " (", quantile(df$n_conditions, 0.25, na.rm = TRUE), "–",
+           quantile(df$n_conditions, 0.75, na.rm = TRUE), ")"),
+    paste0(min(df$n_conditions, na.rm = TRUE), "–",
+           max(df$n_conditions, na.rm = TRUE))
+  )
+)
+
+kable_styling(
+  kable(mm_stats, col.names = c("Statistic", "Value"),
+        caption = paste0("Table 3b. Summary Statistics — Number of Chronic Conditions (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+```
+
+## Multimorbidity Burden Categories
+
+```{r mm-burden}
+burden_tab <- df %>%
+  count(mm_burden, name = "n") %>%
+  mutate(
+    pct     = round(n / sum(n) * 100, 1),
+    `n (%)` = paste0(n, " (", pct, "%)")
+  )
+
+kable_styling(
+  kable(burden_tab %>% select(`Burden Category` = mm_burden, `n (%)`),
+        caption = paste0("Table 3c. Multimorbidity Burden Categories (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(burden_tab, aes(x = mm_burden, y = n)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, "\n(", pct, "%)")), vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(title   = paste0("Multimorbidity Burden Categories (N = ", N, ")"),
+       x = "Burden category", y = "Number of participants",
+       caption = "None = 0 conditions; Single = 1; Low-Medium = 2–3; High = 4+.") +
+  graph_theme
+```
+
+## Burden Distribution by Sex
+
+```{r mm-burden-sex}
+burden_sex <- df %>%
+  group_by(Sex = demo_sex, mm_burden) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  group_by(Sex) %>%
+  mutate(
+    pct     = round(n / sum(n) * 100, 1),
+    `n (%)` = paste0(n, " (", pct, "%)")
+  ) %>%
+  ungroup()
+
+kable_styling(
+  kable(burden_sex %>% select(Sex, `Burden Category` = mm_burden, `n (%)`),
+        caption = paste0("Table 3d. Multimorbidity Burden by Sex (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(burden_sex, aes(x = mm_burden, y = pct, fill = Sex)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.6), vjust = -0.3, size = 3.2) +
+  scale_fill_manual(values = c("Male" = blues[2], "Female" = blues[5])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Multimorbidity Burden by Sex (N = ", N, ")"),
+       x = "Burden category", y = "% within sex group",
+       caption = "Percentages calculated within each sex group.") +
+  graph_theme
+```
+
+## Burden Distribution by Age Group
+
+```{r mm-burden-age}
+burden_age <- df %>%
+  group_by(`Age Group` = age_group, mm_burden) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  group_by(`Age Group`) %>%
+  mutate(
+    pct     = round(n / sum(n) * 100, 1),
+    `n (%)` = paste0(n, " (", pct, "%)")
+  ) %>%
+  ungroup()
+
+kable_styling(
+  kable(burden_age %>% select(`Age Group`, `Burden Category` = mm_burden, `n (%)`),
+        caption = paste0("Table 3e. Multimorbidity Burden by Age Group (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(burden_age, aes(x = mm_burden, y = pct, fill = `Age Group`)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.6), vjust = -0.3, size = 3.2) +
+  scale_fill_manual(values = c("50-59" = blues[2], "60-69" = blues[4], "70+" = blues[6])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Multimorbidity Burden by Age Group (N = ", N, ")"),
+       x = "Burden category", y = "% within age group",
+       caption = "Percentages calculated within each age group.") +
+  graph_theme
+```
+
+# CONDITION-SPECIFIC PREVALENCE (OBJECTIVE 1)
+
+## Figure 1 — Prevalence of Each Chronic Condition
+
+```{r condition-prevalence}
+condition_prev <- df %>%
+  summarise(
+    `Respiratory Disease`       = sum(dx_respiratory,    na.rm = TRUE),
+    `Musculoskeletal Disorder`  = sum(dx_musculoskeletal, na.rm = TRUE),
+    `Cardiovascular Disease`    = sum(dx_cardiovascular,  na.rm = TRUE),
+    `Neurological Disorder`     = sum(dx_neurological,    na.rm = TRUE),
+    `Mercury/Heavy Metal Poisoning` = sum(dx_mercury,     na.rm = TRUE),
+    `Kidney Disease`            = sum(dx_kidney,          na.rm = TRUE),
+    `Mental Health Problem`     = sum(dx_mental_health,   na.rm = TRUE)
+  ) %>%
+  pivot_longer(everything(), names_to = "Condition", values_to = "n") %>%
+  mutate(
+    pct     = round(n / N * 100, 1),
+    `n (%)` = paste0(n, " (", pct, "%)")
+  ) %>%
+  arrange(desc(pct))
+
+kable_styling(
+  kable(condition_prev %>% select(Condition, `n (%)`),
+        caption = paste0("Table 4a. Condition-Specific Prevalence (N = ", N,
+                         "; participants may have more than one condition)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(condition_prev, aes(x = reorder(Condition, pct), y = pct)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.25)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Figure 1. Prevalence of Chronic Conditions (N = ", N, ")"),
+       x = NULL, y = "% of participants",
+       caption = "Ordered by prevalence. Participants may have more than one condition.") +
+  graph_theme +
+  coord_flip()
+```
+
+## Condition-Specific Prevalence by Sex
+
+```{r condition-prev-sex, fig.width=9, fig.asp=0.7}
+condition_prev_sex <- df %>%
+  group_by(Sex = demo_sex) %>%
+  summarise(
+    `Respiratory`       = round(mean(dx_respiratory,    na.rm = TRUE) * 100, 1),
+    `Musculoskeletal`   = round(mean(dx_musculoskeletal, na.rm = TRUE) * 100, 1),
+    `Cardiovascular`    = round(mean(dx_cardiovascular,  na.rm = TRUE) * 100, 1),
+    `Neurological`      = round(mean(dx_neurological,    na.rm = TRUE) * 100, 1),
+    `Mercury Poisoning` = round(mean(dx_mercury,         na.rm = TRUE) * 100, 1),
+    `Kidney Disease`    = round(mean(dx_kidney,          na.rm = TRUE) * 100, 1),
+    `Mental Health`     = round(mean(dx_mental_health,   na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  )
+
+kable_styling(
+  kable(condition_prev_sex,
+        caption = paste0("Table 4b. Condition-Specific Prevalence by Sex (%, N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+condition_prev_sex_long <- df %>%
+  group_by(Sex = demo_sex) %>%
+  summarise(
+    `Respiratory`       = round(mean(dx_respiratory,    na.rm = TRUE) * 100, 1),
+    `Musculoskeletal`   = round(mean(dx_musculoskeletal, na.rm = TRUE) * 100, 1),
+    `Cardiovascular`    = round(mean(dx_cardiovascular,  na.rm = TRUE) * 100, 1),
+    `Neurological`      = round(mean(dx_neurological,    na.rm = TRUE) * 100, 1),
+    `Mercury Poisoning` = round(mean(dx_mercury,         na.rm = TRUE) * 100, 1),
+    `Kidney Disease`    = round(mean(dx_kidney,          na.rm = TRUE) * 100, 1),
+    `Mental Health`     = round(mean(dx_mental_health,   na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  ) %>%
+  pivot_longer(-Sex, names_to = "Condition", values_to = "pct")
+
+ggplot(condition_prev_sex_long, aes(x = reorder(Condition, pct), y = pct, fill = Sex)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.6), hjust = -0.1, size = 3.2) +
+  scale_fill_manual(values = c("Male" = blues[2], "Female" = blues[5])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.25)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Condition-Specific Prevalence by Sex (N = ", N, ")"),
+       x = NULL, y = "% within sex group",
+       caption = "Percentages calculated within each sex group.") +
+  graph_theme +
+  coord_flip()
+```
+
+## Condition-Specific Prevalence by Age Group
+
+```{r condition-prev-age, fig.width=9, fig.asp=0.7}
+condition_prev_age_long <- df %>%
+  group_by(`Age Group` = age_group) %>%
+  summarise(
+    `Respiratory`       = round(mean(dx_respiratory,    na.rm = TRUE) * 100, 1),
+    `Musculoskeletal`   = round(mean(dx_musculoskeletal, na.rm = TRUE) * 100, 1),
+    `Cardiovascular`    = round(mean(dx_cardiovascular,  na.rm = TRUE) * 100, 1),
+    `Neurological`      = round(mean(dx_neurological,    na.rm = TRUE) * 100, 1),
+    `Mercury Poisoning` = round(mean(dx_mercury,         na.rm = TRUE) * 100, 1),
+    `Kidney Disease`    = round(mean(dx_kidney,          na.rm = TRUE) * 100, 1),
+    `Mental Health`     = round(mean(dx_mental_health,   na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  ) %>%
+  pivot_longer(-`Age Group`, names_to = "Condition", values_to = "pct")
+
+kable_styling(
+  kable(condition_prev_age_long %>%
+          pivot_wider(names_from = `Age Group`, values_from = pct),
+        caption = paste0("Table 4c. Condition-Specific Prevalence by Age Group (%, N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(condition_prev_age_long,
+       aes(x = reorder(Condition, pct), y = pct, fill = `Age Group`)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.6), hjust = -0.1, size = 3.0) +
+  scale_fill_manual(values = c("50-59" = blues[2], "60-69" = blues[4], "70+" = blues[6])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.25)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Condition-Specific Prevalence by Age Group (N = ", N, ")"),
+       x = NULL, y = "% within age group",
+       caption = "Percentages calculated within each age group.") +
+  graph_theme +
+  coord_flip()
+```
+
+# STACKED AGE-WISE MULTIMORBIDITY DISTRIBUTION (OBJECTIVE 1)
+
+## Figure 2 — Multimorbidity Burden by Age Group (Stacked)
+
+```{r stacked-age-mm}
+stacked_age <- df %>%
+  group_by(`Age Group` = age_group, `Burden Category` = mm_burden) %>%
+  summarise(n = n(), .groups = "drop") %>%
+  group_by(`Age Group`) %>%
+  mutate(
+    N_group = sum(n),
+    pct     = round(n / N_group * 100, 1)
+  ) %>%
+  ungroup()
+
+kable_styling(
+  kable(stacked_age %>%
+          select(`Age Group`, `Burden Category`, n, pct) %>%
+          mutate(`n (%)` = paste0(n, " (", pct, "%)")) %>%
+          select(`Age Group`, `Burden Category`, `n (%)`),
+        caption = paste0("Table 5a. Multimorbidity Burden Distribution by Age Group (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(stacked_age, aes(x = `Age Group`, y = n, fill = `Burden Category`)) +
+  geom_col(width = 0.6, position = "stack") +
+  geom_text(aes(label = ifelse(pct >= 5, paste0(pct, "%"), "")),
+            position = position_stack(vjust = 0.5), size = 3.2, colour = "white") +
+  scale_fill_manual(values = c(
+    "None"             = blues[7],
+    "Single"           = blues[5],
+    "Low-Medium (2-3)" = blues[3],
+    "High (4+)"        = blues[1])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+  labs(title   = paste0("Figure 2a. Multimorbidity Burden by Age Group (N = ", N, ")"),
+       x = "Age group (years)", y = "Number of participants",
+       caption = "Labels suppressed for cells with pct < 5%.") +
+  graph_theme
+```
+
+
+```{r stacked-age-mm-pct}
+ggplot(stacked_age, aes(x = `Age Group`, y = pct, fill = `Burden Category`)) +
+  geom_col(width = 0.6, position = "stack") +
+  geom_text(aes(label = ifelse(pct >= 5, paste0(pct, "%"), "")),
+            position = position_stack(vjust = 0.5), size = 3.2, colour = "white") +
+  scale_fill_manual(values = c(
+    "None"             = blues[7],
+    "Single"           = blues[5],
+    "Low-Medium (2-3)" = blues[3],
+    "High (4+)"        = blues[1])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Figure 2b. Multimorbidity Burden Distribution by Age Group (N = ", N, ")"),
+       x = "Age group (years)", y = "% of age group",
+       caption = "Darker shades indicate higher burden. Labels suppressed for cells < 5%.") +
+  graph_theme
+```
+
+## Figure 2c — Burden Category Trend Across Age Groups
+
+```{r mm-burden-trend}
+ggplot(stacked_age, aes(x = `Age Group`, y = pct, fill = `Burden Category`)) +
+  geom_col(position = "dodge", width = 0.7) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.7), vjust = -0.3, size = 3.2) +
+  scale_fill_manual(values = c(
+    "None"             = blues[7],
+    "Single"           = blues[5],
+    "Low-Medium (2-3)" = blues[3],
+    "High (4+)"        = blues[1])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Figure 2c. Burden Category Distribution by Age Group (N = ", N, ")"),
+       x = "Age group (years)", y = "% within age group",
+       caption = "Percentages calculated within each age group.") +
+  graph_theme
+```
+
+# CO-OCCURRENCE MATRIX AND HEATMAP (OBJECTIVE 1)
+
+## Table 4 — Disease Co-occurrence Matrix
+
+```{r co-occurrence-matrix}
+condition_labels <- c(
+  "Respiratory"       = "dx_respiratory",
+  "Musculoskeletal"   = "dx_musculoskeletal",
+  "Cardiovascular"    = "dx_cardiovascular",
+  "Neurological"      = "dx_neurological",
+  "Mercury Poisoning" = "dx_mercury",
+  "Kidney Disease"    = "dx_kidney",
+  "Mental Health"     = "dx_mental_health"
+)
+cond_matrix <- df %>%
+  select(all_of(condition_vars)) %>%
+  rename(!!!condition_labels) %>%
+  mutate(across(everything(), as.numeric))
+
+cond_names <- names(cond_matrix)
+n_conds    <- length(cond_names)
+
+co_mat <- matrix(NA_integer_, nrow = n_conds, ncol = n_conds,
+                 dimnames = list(cond_names, cond_names))
+
+for (i in seq_len(n_conds)) {
+  for (j in seq_len(n_conds)) {
+    if (i == j) {
+      co_mat[i, j] <- sum(cond_matrix[[i]], na.rm = TRUE)   # diagonal = prevalence
+    } else {
+      co_mat[i, j] <- sum(cond_matrix[[i]] == 1 & cond_matrix[[j]] == 1, na.rm = TRUE)
+    }
+  }
+}
+
+co_df <- as.data.frame(co_mat)
+
+kable_styling(
+  kable(co_df,
+        caption = paste0("Table 4. Disease Co-occurrence Matrix (N = ", N,
+                         "). Diagonal = condition prevalence (n); off-diagonal = number with both conditions.")),
+  bootstrap_options = "striped", full_width = FALSE)
+```
+
+## Figure 3 — Co-occurrence Heatmap
+
+```{r co-occurrence-heatmap,  fig.width=9, fig.asp=0.7}
+co_long <- co_df %>%
+  rownames_to_column("Condition_A") %>%
+  pivot_longer(-Condition_A, names_to = "Condition_B", values_to = "n") %>%
+  mutate(
+    pct_of_N = round(n / N * 100, 1),
+    n_plot   = ifelse(Condition_A == Condition_B, NA_real_, as.numeric(n))
+  )
+
+ggplot(co_long %>% filter(Condition_A != Condition_B),
+       aes(x = Condition_B, y = Condition_A, fill = n)) +
+  geom_tile(colour = "white", linewidth = 0.5) +
+  geom_text(aes(label = paste0(n, "\n(", pct_of_N, "%)")), size = 3.0) +
+  scale_fill_gradient(low = blues[5], high = blues[3],
+                      name = "No. of\nparticipants") +
+  scale_x_discrete(position = "top") +
+  labs(title   = paste0("Figure 3. Disease Co-occurrence Heatmap (N = ", N, ")"),
+       x = NULL, y = NULL,
+       caption = "Cell values = number (%) of participants with both conditions simultaneously.") +
+  graph_theme +
+  theme(axis.text.x = element_text(angle = 35, hjust = 0),
+        panel.grid   = element_blank(),
+        axis.line    = element_blank())
+```
+
+## Most Common Co-occurring Pairs
+
+```{r co-occurring-pairs}
+pairs_tab <- co_long %>%
+  filter(Condition_A != Condition_B) %>%
+  filter(Condition_A < Condition_B) %>%
+  arrange(desc(n)) %>%
+  mutate(`n (%)` = paste0(n, " (", pct_of_N, "%)")) %>%
+  select(`Condition A` = Condition_A,
+         `Condition B` = Condition_B,
+         `n (%)`)
+
+kable_styling(
+  kable(pairs_tab,
+        caption = paste0("Table 4b. Most Common Co-occurring Condition Pairs (N = ", N,
+                         "); ranked by frequency")),
+  bootstrap_options = "striped", full_width = FALSE)
+```
+
+# TREND ANALYSIS (OBJECTIVE 1)
+
+## Age Gradient — Multimorbidity by Age Group
+
+```{r trend-age}
+trend_age <- df %>%
+  group_by(`Age Group` = age_group) %>%
+  summarise(
+    N_group          = n(),
+    `Mean conditions (SD)` = paste0(round(mean(n_conditions, na.rm = TRUE), 1),
+                                    " (", round(sd(n_conditions, na.rm = TRUE), 1), ")"),
+    `Median (IQR)`   = paste0(median(n_conditions, na.rm = TRUE),
+                               " (", quantile(n_conditions, 0.25, na.rm = TRUE), "–",
+                               quantile(n_conditions, 0.75, na.rm = TRUE), ")"),
+    `Any chronic (%)` = round(mean(any_chronic,    na.rm = TRUE) * 100, 1),
+    `Multimorbidity (%)` = round(mean(multimorbidity, na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  )
+
+kable_styling(
+  kable(trend_age,
+        caption = paste0("Table 6a. Multimorbidity Trend by Age Group (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+trend_age_long <- df %>%
+  group_by(`Age Group` = age_group) %>%
+  summarise(
+    `Any chronic (≥1)`    = round(mean(any_chronic,    na.rm = TRUE) * 100, 1),
+    `Multimorbidity (≥2)` = round(mean(multimorbidity, na.rm = TRUE) * 100, 1),
+    `Mean no. conditions` = round(mean(n_conditions,   na.rm = TRUE), 2) * 10, # scaled for visual
+    .groups = "drop"
+  ) %>%
+  pivot_longer(-`Age Group`, names_to = "Indicator", values_to = "value")
+
+ggplot(trend_age_long %>% filter(Indicator != "Mean no. conditions"),
+       aes(x = `Age Group`, y = value, fill = Indicator)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(value, "%")),
+            position = position_dodge(width = 0.6), vjust = -0.3, size = 3.5) +
+  scale_fill_manual(values = c("Any chronic (≥1)" = blues[3],
+                               "Multimorbidity (≥2)" = blues[6])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Multimorbidity Prevalence by Age Group (N = ", N, ")"),
+       x = "Age group (years)", y = "% of age group",
+       caption = "Percentages calculated within each age group.") +
+  graph_theme
+```
+
+## Dose-Response — Mining Years vs Multimorbidity
+
+```{r trend-mining-years}
+trend_mining <- df %>%
+  group_by(`Mining Duration` = mining_yrs_cat) %>%
+  summarise(
+    N_group              = n(),
+    `Mean conditions (SD)` = paste0(round(mean(n_conditions, na.rm = TRUE), 1),
+                                     " (", round(sd(n_conditions, na.rm = TRUE), 1), ")"),
+    `Any chronic (%)`    = round(mean(any_chronic,    na.rm = TRUE) * 100, 1),
+    `Multimorbidity (%)` = round(mean(multimorbidity, na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  )
+
+kable_styling(
+  kable(trend_mining,
+        caption = paste0("Table 6b. Dose-Response: Mining Duration vs Multimorbidity (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+trend_mining_long <- df %>%
+  group_by(`Mining Duration` = mining_yrs_cat) %>%
+  summarise(
+    `Any chronic (≥1)`    = round(mean(any_chronic,    na.rm = TRUE) * 100, 1),
+    `Multimorbidity (≥2)` = round(mean(multimorbidity, na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  ) %>%
+  pivot_longer(-`Mining Duration`, names_to = "Indicator", values_to = "pct")
+
+ggplot(trend_mining_long, aes(x = `Mining Duration`, y = pct, fill = Indicator)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.6), vjust = -0.3, size = 3.5) +
+  scale_fill_manual(values = c("Any chronic (≥1)" = blues[3],
+                               "Multimorbidity (≥2)" = blues[6])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Dose-Response: Mining Duration vs Multimorbidity (N = ", N, ")"),
+       x = "Years in mining", y = "% of group",
+       caption = "Ordered from shortest to longest mining duration. A rising trend suggests a dose-response relationship.") +
+  graph_theme
+```
+
+## Dose-Response — Mean Conditions by Mining Duration
+
+```{r trend-mean-conditions}
+trend_mean <- df %>%
+  group_by(`Mining Duration` = mining_yrs_cat) %>%
+  summarise(
+    N_group    = n(),
+    mean_conds = round(mean(n_conditions, na.rm = TRUE), 2),
+    se         = round(sd(n_conditions,   na.rm = TRUE) / sqrt(n()), 2),
+    .groups = "drop"
+  )
+
+ggplot(trend_mean, aes(x = `Mining Duration`, y = mean_conds)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_errorbar(aes(ymin = mean_conds - se, ymax = mean_conds + se),
+                width = 0.2, colour = blues[5]) +
+  geom_text(aes(label = mean_conds), vjust = -0.8, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(title   = paste0("Mean Number of Chronic Conditions by Mining Duration (N = ", N, ")"),
+       x = "Years in mining", y = "Mean number of conditions",
+       caption = "Error bars = ±1 standard error. Ordered from shortest to longest mining duration.") +
+  graph_theme
+```
+
+---
+
+# SAVE CLEANED DATASET
+
+```{r save-data}
+write_csv(df, "miners_cleaned.csv")
+```
+
+
+# FACTORS ASSOCIATED WITH CHRONIC MORBIDITY (OBJECTIVE 2)
+
+```{r obj2-setup}
+df <- df %>%
+  mutate(
+    ppe_any_bin       = if_else(ppe_any == "Yes", 1L, 0L),
+    mine_amalgamation = as.integer(mine_amalgamation),
+    haz_air           = as.integer(haz_air),
+    haz_water         = as.integer(haz_water),
+    haz_soil          = as.integer(haz_soil),
+    haz_noise         = as.integer(haz_noise),
+    ls_tobacco_bin    = if_else(ls_tobacco == "Yes", 1L, 0L),
+    ls_alcohol_bin    = if_else(ls_alcohol == "Yes", 1L, 0L),
+    demo_sex          = relevel(factor(demo_sex),    ref = "Male"),
+    demo_marital      = relevel(factor(demo_marital),ref = "Married"),
+    mine_category     = relevel(factor(mine_category), ref = "Full-time")
+  )
+
+biv_logistic <- function(outcome, predictor, data) {
+  formula <- as.formula(paste(outcome, "~", predictor))
+  fit     <- glm(formula, data = data, family = binomial())
+  tidy(fit, exponentiate = TRUE, conf.int = TRUE) %>%
+    filter(term != "(Intercept)") %>%
+    mutate(
+      outcome   = outcome,
+      predictor = predictor,
+      OR        = round(estimate, 2),
+      `95% CI`  = paste0("(", round(conf.low, 2), "–", round(conf.high, 2), ")"),
+      p.value   = round(p.value, 3),
+      ` `       = case_when(p.value < 0.001 ~ "***",
+                            p.value < 0.01  ~ "**",
+                            p.value < 0.05  ~ "*",
+                            TRUE            ~ "")
+    ) %>%
+    select(Predictor = term, OR, `95% CI`, `p-value` = p.value, ` `)
+}
+```
+
+## Bivariate Analysis — Any Chronic Condition (≥1)
+
+```{r bivariate-any-chronic}
+predictors <- c(
+  "demo_age", "demo_sex", "demo_education", "demo_marital", "demo_income",
+  "mine_years", "mine_category", "mine_hours_day", "mine_amalgamation",
+  "ppe_any_bin", "haz_air", "haz_water", "haz_soil", "haz_noise",
+  "ls_tobacco_bin", "ls_alcohol_bin"
+)
+
+biv_any <- map_dfr(predictors, ~ biv_logistic("any_chronic", .x, df))
+
+kable_styling(
+  kable(biv_any,
+        caption = paste0("Table 7a. Crude Associations with Any Chronic Condition (N = ", N,
+                         "). OR = odds ratio; CI = confidence interval.")),
+  bootstrap_options = "striped", full_width = FALSE) %>%
+  row_spec(which(as.numeric(biv_any$`p-value`) < 0.05), bold = TRUE)
+```
+
+## Bivariate Analysis — Multimorbidity (≥2 Conditions)
+
+```{r bivariate-multimorbidity}
+biv_mm <- map_dfr(predictors, ~ biv_logistic("multimorbidity", .x, df))
+
+kable_styling(
+  kable(biv_mm,
+        caption = paste0("Table 7b. Crude Associations with Multimorbidity (N = ", N,
+                         "). OR = odds ratio; CI = confidence interval.")),
+  bootstrap_options = "striped", full_width = FALSE) %>%
+  row_spec(which(as.numeric(biv_mm$`p-value`) < 0.05), bold = TRUE)
+```
+
+## Multivariable Regression — Any Chronic Condition
+
+```{r mv-any-chronic}
+mv_any <- glm(
+  any_chronic ~ demo_age + demo_sex + demo_education + demo_marital +
+    demo_income + mine_years + mine_category + mine_hours_day +
+    mine_amalgamation + ppe_any_bin + haz_air + haz_water +
+    haz_soil + haz_noise + ls_tobacco_bin + ls_alcohol_bin,
+  data   = df,
+  family = binomial()
+)
+
+mv_any_tab <- tidy(mv_any, exponentiate = TRUE, conf.int = TRUE) %>%
+  filter(term != "(Intercept)") %>%
+  mutate(
+    aOR       = round(estimate, 2),
+    `95% CI`  = paste0("(", round(conf.low, 2), "–", round(conf.high, 2), ")"),
+    p.value   = round(p.value, 3),
+    ` `       = case_when(p.value < 0.001 ~ "***",
+                          p.value < 0.01  ~ "**",
+                          p.value < 0.05  ~ "*",
+                          TRUE            ~ "")
+  ) %>%
+  select(Predictor = term, aOR, `95% CI`, `p-value` = p.value, ` `)
+
+kable_styling(
+  kable(mv_any_tab,
+        caption = paste0("Table 8a. Adjusted Odds Ratios — Any Chronic Condition (N = ", N,
+                         "). aOR = adjusted odds ratio.")),
+  bootstrap_options = "striped", full_width = FALSE) %>%
+  row_spec(which(as.numeric(mv_any_tab$`p-value`) < 0.05), bold = TRUE)
+```
+
+## Multivariable Regression — Multimorbidity
+
+```{r mv-multimorbidity}
+mv_mm <- glm(
+  multimorbidity ~ demo_age + demo_sex + demo_education + demo_marital +
+    demo_income + mine_years + mine_category + mine_hours_day +
+    mine_amalgamation + ppe_any_bin + haz_air + haz_water +
+    haz_soil + haz_noise + ls_tobacco_bin + ls_alcohol_bin,
+  data   = df,
+  family = binomial()
+)
+
+mv_mm_tab <- tidy(mv_mm, exponentiate = TRUE, conf.int = TRUE) %>%
+  filter(term != "(Intercept)") %>%
+  mutate(
+    aOR       = round(estimate, 2),
+    `95% CI`  = paste0("(", round(conf.low, 2), "–", round(conf.high, 2), ")"),
+    p.value   = round(p.value, 3),
+    ` `       = case_when(p.value < 0.001 ~ "***",
+                          p.value < 0.01  ~ "**",
+                          p.value < 0.05  ~ "*",
+                          TRUE            ~ "")
+  ) %>%
+  select(Predictor = term, aOR, `95% CI`, `p-value` = p.value, ` `)
+
+kable_styling(
+  kable(mv_mm_tab,
+        caption = paste0("Table 8b. Adjusted Odds Ratios — Multimorbidity (N = ", N,
+                         "). aOR = adjusted odds ratio.")),
+  bootstrap_options = "striped", full_width = FALSE) %>%
+  row_spec(which(as.numeric(mv_mm_tab$`p-value`) < 0.05), bold = TRUE)
+```
+
+## Figure 4 — Forest Plot of Adjusted Odds Ratios (Multimorbidity)
+
+```{r forest-plot, fig.width=9, fig.asp=0.7}
+forest_data <- tidy(mv_mm, exponentiate = TRUE, conf.int = TRUE) %>%
+  filter(term != "(Intercept)") %>%
+  mutate(
+    term      = recode(term,
+      "demo_age"           = "Age (per year)",
+      "demo_sexFemale"     = "Sex: Female",
+      "demo_educationPrimary"   = "Education: Primary",
+      "demo_educationSecondary" = "Education: Secondary",
+      "demo_educationTertiary"  = "Education: Tertiary",
+      "demo_maritalWidowed"     = "Marital: Widowed",
+      "demo_maritalDivorced"    = "Marital: Divorced",
+      "demo_maritalSeparated"   = "Marital: Separated",
+      "demo_maritalSingle"      = "Marital: Single",
+      "demo_income5001 - 10000" = "Income: 5001–10000",
+      "demo_income10001 - 20000"= "Income: 10001–20000",
+      "demo_income> 20000"      = "Income: >20000",
+      "mine_years"              = "Years in mining",
+      "mine_categoryPart-time"  = "Mining: Part-time",
+      "mine_hours_day"          = "Hours/day mining",
+      "mine_amalgamation"       = "Mercury amalgamation",
+      "ppe_any_bin"             = "PPE use",
+      "haz_air"                 = "Poor air quality",
+      "haz_water"               = "Contaminated water",
+      "haz_soil"                = "Soil degradation",
+      "haz_noise"               = "Excessive noise",
+      "ls_tobacco_bin"          = "Tobacco use",
+      "ls_alcohol_bin"          = "Alcohol use"
+    ),
+    significant = p.value < 0.05,
+    colour      = if_else(significant, blues[1], blues[5])
+  )
+
+ggplot(forest_data, aes(x = estimate, y = reorder(term, estimate),
+                         colour = significant)) +
+  geom_vline(xintercept = 1, linetype = "dashed", colour = "grey50", linewidth = 0.7) +
+  geom_errorbarh(aes(xmin = conf.low, xmax = conf.high),
+                 height = 0.3, linewidth = 0.7) +
+  geom_point(size = 3) +
+  scale_colour_manual(values = c("FALSE" = blues[5], "TRUE" = blues[1]),
+                      labels = c("FALSE" = "Non-significant", "TRUE" = "p < 0.05")) +
+  scale_x_continuous(trans  = "log",
+                     breaks = c(0.25, 0.5, 1, 2, 4, 8),
+                     labels = c("0.25", "0.5", "1", "2", "4", "8")) +
+  labs(title   = paste0("Figure 4. Forest Plot — Adjusted Odds Ratios for Multimorbidity (N = ", N, ")"),
+       x       = "Adjusted Odds Ratio (log scale)",
+       y       = NULL,
+       caption = "Dashed line = OR of 1 (no association). Dark blue = statistically significant (p < 0.05).",
+       colour  = NULL) +
+  graph_theme +
+  theme(panel.grid.major.y = element_line(colour = "grey92", linewidth = 0.4))
+```
+
+# PALLIATIVE CARE UTILIZATION & PREFERENCES (OBJECTIVE 3)
+
+## Understanding of Palliative Care
+
+```{r pc-understanding}
+pc_understands_tab <- df %>%
+  summarise(
+    `Pain relief & symptom management` = sum(pc_understands_pain,    na.rm = TRUE),
+    `Emotional & psychological support` = sum(pc_understands_psych,  na.rm = TRUE),
+    `Spiritual care`                    = sum(pc_understands_spirit,  na.rm = TRUE),
+    `Care that helps recover completely`= sum(pc_understands_cure,    na.rm = TRUE),
+    `Home-based care`                   = sum(pc_understands_homebas, na.rm = TRUE),
+    `Not sure / heard but don't understand` = sum(pc_understands_unsure, na.rm = TRUE)
+  ) %>%
+  pivot_longer(everything(), names_to = "Understanding", values_to = "n") %>%
+  mutate(
+    pct     = round(n / N * 100, 1),
+    `n (%)` = paste0(n, " (", pct, "%)")
+  ) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(pc_understands_tab %>% select(Understanding, `n (%)`),
+        caption = paste0("Table 9a. Understanding of Palliative Care (N = ", N,
+                         "; multiple responses permitted)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(pc_understands_tab, aes(x = reorder(Understanding, pct), y = pct)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.3)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Understanding of Palliative Care (N = ", N, ")"),
+       x = NULL, y = "% of participants",
+       caption = "Multiple responses permitted.") +
+  graph_theme +
+  coord_flip()
+```
+
+## Palliative Care Awareness by Multimorbidity Burden
+
+```{r pc-awareness-burden}
+aware_burden <- df %>%
+  mutate(pc_aware_bin = if_else(pc_aware == "Yes", 1L, 0L)) %>%
+  group_by(`Burden Category` = mm_burden) %>%
+  summarise(
+    N_group   = n(),
+    Aware_n   = sum(pc_aware_bin, na.rm = TRUE),
+    `Aware (%)` = round(mean(pc_aware_bin, na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  ) %>%
+  mutate(`n (%)` = paste0(Aware_n, " (", `Aware (%)`, "%)"))
+
+kable_styling(
+  kable(aware_burden %>% select(`Burden Category`, N_group, `n (%)`),
+        caption = paste0("Table 9b. Palliative Care Awareness by Multimorbidity Burden (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(aware_burden, aes(x = `Burden Category`, y = `Aware (%)`)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(Aware_n, " (", `Aware (%)`, "%)")),
+            vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Palliative Care Awareness by Multimorbidity Burden (N = ", N, ")"),
+       x = "Multimorbidity burden category", y = "% aware of palliative care") +
+  graph_theme
+```
+
+## Ever Used Palliative Care by Multimorbidity Burden
+
+```{r pc-used-burden}
+used_burden <- df %>%
+  mutate(pc_used_bin = if_else(pc_ever_used == "Yes", 1L, 0L)) %>%
+  group_by(`Burden Category` = mm_burden) %>%
+  summarise(
+    N_group  = n(),
+    Used_n   = sum(pc_used_bin, na.rm = TRUE),
+    `Used (%)` = round(mean(pc_used_bin, na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  ) %>%
+  mutate(`n (%)` = paste0(Used_n, " (", `Used (%)`, "%)"))
+
+kable_styling(
+  kable(used_burden %>% select(`Burden Category`, N_group, `n (%)`),
+        caption = paste0("Table 9c. Ever Used Palliative Care by Multimorbidity Burden (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(used_burden, aes(x = `Burden Category`, y = `Used (%)`)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(Used_n, " (", `Used (%)`, "%)")),
+            vjust = -0.3, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Ever Used Palliative Care by Multimorbidity Burden (N = ", N, ")"),
+       x = "Multimorbidity burden category", y = "% ever used palliative care") +
+  graph_theme
+```
+
+## Barriers to Healthcare Access by Multimorbidity Burden
+
+```{r barriers-burden, fig.width=8, fig.asp=0.7}
+barriers_burden <- df %>%
+  group_by(`Burden Category` = mm_burden) %>%
+  summarise(
+    N_group                  = n(),
+    `Cannot Afford Cost (%)`   = round(mean(hc_barrier_cost,        na.rm = TRUE) * 100, 1),
+    `Facility Too Far (%)`     = round(mean(hc_barrier_distance,    na.rm = TRUE) * 100, 1),
+    `Poor Service Quality (%)` = round(mean(hc_barrier_quality,     na.rm = TRUE) * 100, 1),
+    `Traditional Remedies (%)` = round(mean(hc_barrier_traditional, na.rm = TRUE) * 100, 1),
+    `Problem Not Serious (%)` = round(mean(hc_barrier_notseriou,   na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  )
+
+kable_styling(
+  kable(barriers_burden,
+        caption = paste0("Table 9d. Barriers to Healthcare Access by Multimorbidity Burden (N = ", N,
+                         "; % within burden category)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+barriers_long <- barriers_burden %>%
+  pivot_longer(-c(`Burden Category`, N_group),
+               names_to = "Barrier", values_to = "pct") %>%
+  mutate(Barrier = str_remove(Barrier, " \\(%\\)"))
+
+ggplot(barriers_long, aes(x = `Burden Category`, y = pct, fill = Barrier)) +
+  geom_col(position = "dodge", width = 0.7) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.9), vjust = -0.3, size = 2.8) +
+  scale_fill_manual(values = blues[2:6]) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Barriers to Healthcare Access by Multimorbidity Burden (N = ", N, ")"),
+       x = "Multimorbidity burden category", y = "% within burden category",
+       caption = "Multiple barriers permitted per participant.") +
+  graph_theme
+```
+
+## Care Support Preferences
+
+```{r support-preferences}
+support_tab <- df %>%
+  summarise(
+    `Pain management & relief`          = sum(sup_pain_mgmt,     na.rm = TRUE),
+    `Emotional/psychological support`   = sum(sup_psych_support, na.rm = TRUE),
+    `Home-based care`                   = sum(sup_home_care,     na.rm = TRUE),
+    `Affordable/accessible medicines`   = sum(sup_medicines,     na.rm = TRUE),
+    `Spiritual/cultural support`        = sum(sup_spiritual,     na.rm = TRUE),
+    `Clear information about illness`   = sum(sup_information,   na.rm = TRUE),
+    `Not sure`                          = sum(sup_unsure,        na.rm = TRUE)
+  ) %>%
+  pivot_longer(everything(), names_to = "Support Type", values_to = "n") %>%
+  mutate(
+    pct     = round(n / N * 100, 1),
+    `n (%)` = paste0(n, " (", pct, "%)")
+  ) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(support_tab %>% select(`Support Type`, `n (%)`),
+        caption = paste0("Table 9e. Preferred Types of Palliative Support (N = ", N,
+                         "; multiple responses permitted)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(support_tab, aes(x = reorder(`Support Type`, pct), y = pct)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.3)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Preferred Types of Palliative Support (N = ", N, ")"),
+       x = NULL, y = "% of participants",
+       caption = "Multiple responses permitted.") +
+  graph_theme +
+  coord_flip()
+```
+
+## Support Preferences by Multimorbidity Burden
+
+```{r support-by-burden}
+support_burden <- df %>%
+  group_by(`Burden Category` = mm_burden) %>%
+  summarise(
+    N_group                            = n(),
+    `Pain management (%)`             = round(mean(sup_pain_mgmt,     na.rm = TRUE) * 100, 1),
+    `Psychological support (%)`       = round(mean(sup_psych_support, na.rm = TRUE) * 100, 1),
+    `Home-based care (%)`             = round(mean(sup_home_care,     na.rm = TRUE) * 100, 1),
+    `Medicines (%)`                   = round(mean(sup_medicines,     na.rm = TRUE) * 100, 1),
+    `Spiritual support (%)`           = round(mean(sup_spiritual,     na.rm = TRUE) * 100, 1),
+    `Information about illness (%)`   = round(mean(sup_information,   na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  )
+
+kable_styling(
+  kable(support_burden,
+        caption = paste0("Table 9f. Support Preferences by Multimorbidity Burden (N = ", N,
+                         "; % within burden category)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+support_burden_long <- support_burden %>%
+  pivot_longer(-c(`Burden Category`, N_group),
+               names_to = "Support", values_to = "pct") %>%
+  mutate(Support = str_remove(Support, " \\(%\\)")) %>%
+  filter(Support %in% c("Pain management", "Psychological support",
+                        "Home-based care", "Medicines"))
+
+ggplot(support_burden_long, aes(x = `Burden Category`, y = pct, fill = Support)) +
+  geom_col(position = "dodge", width = 0.7) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.7), vjust = -0.3, size = 2.8) +
+  scale_fill_manual(values = blues[1:4]) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Key Support Preferences by Multimorbidity Burden (N = ", N, ")"),
+       x = "Multimorbidity burden category", y = "% within burden category",
+       caption = "Showing top 4 support types. Multiple responses permitted.") +
+  graph_theme
+```
+
+# CARE PREFERENCES & PERCEIVED NEEDS (OBJECTIVE 4)
+
+> **Note:** Objective 4 is primarily qualitative in nature. The outputs below represent
+> quantitative proxies derived from survey responses. Full qualitative analysis
+> (thematic framework, illustrative quotes, decision-making narratives) requires
+> separate in-depth interview or focus group data.
+
+## Home vs Facility-Based Care Preference
+
+```{r care-location-pref}
+care_pref <- df %>%
+  summarise(
+    `Prefers home-based care`     = sum(sup_home_care,   na.rm = TRUE),
+    `Seeks government facility`   = sum(hc_facility_type == "Government facility",   na.rm = TRUE),
+    `Seeks private clinic`        = sum(hc_facility_type == "Private Clinic",        na.rm = TRUE),
+    `Seeks community health promoter` = sum(hc_facility_type == "Community Health Promoter", na.rm = TRUE),
+    `Seeks traditional healer`    = sum(hc_facility_type == "Traditional Healer",    na.rm = TRUE)
+  ) %>%
+  pivot_longer(everything(), names_to = "Care Preference", values_to = "n") %>%
+  mutate(
+    pct     = round(n / N * 100, 1),
+    `n (%)` = paste0(n, " (", pct, "%)")
+  ) %>%
+  arrange(desc(n))
+
+kable_styling(
+  kable(care_pref %>% select(`Care Preference`, `n (%)`),
+        caption = paste0("Table 10a. Home vs Facility-Based Care Preferences (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+ggplot(care_pref, aes(x = reorder(`Care Preference`, pct), y = pct)) +
+  geom_col(width = 0.6, fill = main_blue) +
+  geom_text(aes(label = paste0(n, " (", pct, "%)")), hjust = -0.1, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.3)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Care Location Preferences (N = ", N, ")"),
+       x = NULL, y = "% of participants",
+       caption = "Home-based care = preferred support type; facility types = where care is currently sought.") +
+  graph_theme +
+  coord_flip()
+```
+
+## Perceived Support Needs by Burden Category
+
+```{r perceived-needs-burden}
+needs_burden <- df %>%
+  group_by(`Burden Category` = mm_burden) %>%
+  summarise(
+    N_group                          = n(),
+    `Pain management (%)`           = round(mean(sup_pain_mgmt,     na.rm = TRUE) * 100, 1),
+    `Psychological support (%)`     = round(mean(sup_psych_support, na.rm = TRUE) * 100, 1),
+    `Home-based care (%)`           = round(mean(sup_home_care,     na.rm = TRUE) * 100, 1),
+    `Affordable medicines (%)`      = round(mean(sup_medicines,     na.rm = TRUE) * 100, 1),
+    `Spiritual/cultural support (%)` = round(mean(sup_spiritual,    na.rm = TRUE) * 100, 1),
+    `Illness information (%)`       = round(mean(sup_information,   na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  )
+
+kable_styling(
+  kable(needs_burden,
+        caption = paste0("Table 10b. Perceived Support Needs by Multimorbidity Burden (N = ", N,
+                         "; % within burden category)")),
+  bootstrap_options = "striped", full_width = FALSE)
+```
+
+## Caregiver Support & Decision-Making
+
+```{r caregiver-burden}
+caregiver_burden <- df %>%
+  group_by(`Burden Category` = mm_burden) %>%
+  summarise(
+    N_group                       = n(),
+    `Family member (%)`          = round(mean(hc_caregiver == "Family Member",
+                                              na.rm = TRUE) * 100, 1),
+    `Healthcare provider (%)`    = round(mean(hc_caregiver == "Healthcare Provider",
+                                              na.rm = TRUE) * 100, 1),
+    `Community health promoter (%)` = round(mean(hc_caregiver == "Community Health Promoter",
+                                              na.rm = TRUE) * 100, 1),
+    `No one (%)`                 = round(mean(hc_caregiver == "No one",
+                                              na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  )
+
+kable_styling(
+  kable(caregiver_burden,
+        caption = paste0("Table 10c. Caregiver by Multimorbidity Burden (N = ", N,
+                         "; % within burden category)")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+caregiver_long <- caregiver_burden %>%
+  pivot_longer(-c(`Burden Category`, N_group),
+               names_to = "Caregiver", values_to = "pct") %>%
+  mutate(Caregiver = str_remove(Caregiver, " \\(%\\)"))
+
+ggplot(caregiver_long, aes(x = `Burden Category`, y = pct, fill = Caregiver)) +
+  geom_col(position = "dodge", width = 0.7) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.7), vjust = -0.3, size = 2.8) +
+  scale_fill_manual(values = blues[3:6]) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Caregiver When Unwell by Multimorbidity Burden (N = ", N, ")"),
+       x = "Multimorbidity burden category", y = "% within burden category") +
+  graph_theme
+```
+
+## Cultural Beliefs & Acceptance of Integrated Care
+
+```{r cultural-factors}
+culture_burden <- df %>%
+  group_by(`Burden Category` = mm_burden) %>%
+  summarise(
+    N_group                              = n(),
+    `Culture influences care seeking (%)` = round(mean(ls_culture_influences == "Yes",
+                                                       na.rm = TRUE) * 100, 1),
+    `Accepts integrated care (%)`        = round(mean(ls_accepts_integ_care == "Yes",
+                                                       na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  )
+
+kable_styling(
+  kable(culture_burden,
+        caption = paste0("Table 10d. Cultural Beliefs & Integrated Care Acceptance by Burden (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+culture_long <- culture_burden %>%
+  pivot_longer(-c(`Burden Category`, N_group),
+               names_to = "Indicator", values_to = "pct") %>%
+  mutate(Indicator = str_remove(Indicator, " \\(%\\)"))
+
+ggplot(culture_long, aes(x = `Burden Category`, y = pct, fill = Indicator)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.6), vjust = -0.3, size = 3.2) +
+  scale_fill_manual(values = c(blues[2], blues[5])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Cultural Beliefs & Integrated Care Acceptance by Burden (N = ", N, ")"),
+       x = "Multimorbidity burden category", y = "% within burden category") +
+  graph_theme
+```
+
+## Financial Burden — Cost as a Barrier by Burden Category
+
+```{r financial-burden}
+financial_burden <- df %>%
+  group_by(`Burden Category` = mm_burden) %>%
+  summarise(
+    N_group                        = n(),
+    `Cannot afford care (%)`      = round(mean(hc_barrier_cost,    na.rm = TRUE) * 100, 1),
+    `Needs affordable medicines (%)` = round(mean(sup_medicines,   na.rm = TRUE) * 100, 1),
+    .groups = "drop"
+  )
+
+kable_styling(
+  kable(financial_burden,
+        caption = paste0("Table 10e. Financial Barriers & Medicine Needs by Burden Category (N = ", N, ")")),
+  bootstrap_options = "striped", full_width = FALSE)
+
+financial_long <- financial_burden %>%
+  pivot_longer(-c(`Burden Category`, N_group),
+               names_to = "Indicator", values_to = "pct") %>%
+  mutate(Indicator = str_remove(Indicator, " \\(%\\)"))
+
+ggplot(financial_long, aes(x = `Burden Category`, y = pct, fill = Indicator)) +
+  geom_col(position = "dodge", width = 0.6) +
+  geom_text(aes(label = paste0(pct, "%")),
+            position = position_dodge(width = 0.6), vjust = -0.3, size = 3.2) +
+  scale_fill_manual(values = c(blues[2], blues[5])) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2)),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title   = paste0("Financial Barriers & Medicine Needs by Burden Category (N = ", N, ")"),
+       x = "Multimorbidity burden category", y = "% within burden category") +
+  graph_theme
+```
+
